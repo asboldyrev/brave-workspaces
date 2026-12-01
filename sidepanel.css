@@ -58,3 +58,7 @@ button .lucide-icon{margin-right:5px}.icon-button{display:inline-flex;align-item
 .sync-mode input[type=checkbox]{width:19px;height:19px;min-height:0;margin:1px 0;flex:none;accent-color:#fb542b}
 .sync-mode p{font-size:13px;margin:7px 0 0}
 #sync-info{font-size:13px;color:GrayText;margin-top:8px}
+
+.restore-tools{margin:18px 12px 20px;padding:12px;border:1px solid color-mix(in srgb,CanvasText 18%,transparent);border-radius:9px}
+.restore-tools summary{cursor:pointer;font-size:14px;color:GrayText}
+.restore-tools p{font-size:13px;color:GrayText;margin:10px 0}

@@ -30,7 +30,6 @@
     <section class="sync-mode">
       <label class="mode-check"><input id="sync-enable" type="checkbox"> Синхронизация вкладок и закладок (экспериментально)</label>
       <p>Работает только для общих групп с живыми вкладками. Закрытие вкладки удалит закладку — запись останется в журнале восстановления.</p>
-      <button id="sync-restore" class="secondary wide" disabled><span data-icon="bookmark"></span> Восстановить последнюю закрытую вкладку</button>
       <div id="sync-info" class="mode-status"></div>
     </section>
     <section class="list-head"><strong>Закреплённые группы</strong><button id="new-group" class="icon-button" title="Новая группа" aria-label="Новая группа"><span data-icon="plus"></span></button></section>
@@ -54,6 +53,11 @@
         <button id="add-url-button" class="secondary wide"><span data-icon="plus"></span> Добавить ссылку</button>
       </div>
     </section>
+    <details id="restore-tools" class="restore-tools">
+      <summary>Дополнительно: восстановление вкладок</summary>
+      <p>Обычно используй Ctrl+Shift+T. Этот резервный способ создаст закладку и откроет страницу из журнала расширения.</p>
+      <button id="sync-restore" class="secondary wide" disabled><span data-icon="bookmark"></span> Восстановить последнюю закрытую вкладку</button>
+    </details>
   </main>
   <section id="create" hidden>
     <div class="toolbar"><button id="back"><span data-icon="arrow-left"></span> Назад</button></div>

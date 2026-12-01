@@ -59,6 +59,27 @@ async function syncAdoptTab(tabId) {
   if(!allowed)return;
   if(await linkExisting(s,groupId,tabId,tab))await saveEngine(s);
 }
+// Chrome does not expose a reliable "restored by Ctrl+Shift+T" flag.
+// Match a newly appearing tab against the closed-tab journal by exact URL.
+// The browser creates/restores the real tab; we only restore its group identity.
+async function reconcileClosedEntry(tab, groupId, state) {
+  if (!isWebUrl(tab.url)) return false;
+  const journal = (await chrome.storage.local.get(UNDO_KEY))[UNDO_KEY] || [];
+  const found = journal.findIndex(item => item.url === tab.url);
+  if (found < 0) return false;
+  const item = journal[found];
+  if (groupId) {
+    // When the URL already exists as an unused bookmark, reuse it rather
+    // than creating a second identical bookmark.
+    await linkExisting(state, groupId, tab.id, tab);
+    if (!state.links?.[tab.id]) return false;
+  }
+  // Home workspaces do not have bookmarks. The real restored tab stays in
+  // its window, and the obsolete journal entry must not remain actionable.
+  journal.splice(found, 1);
+  await chrome.storage.local.set({[UNDO_KEY]: journal});
+  return true;
+}
 async function syncTabUpdated(tabId) {
   if(!await syncOn())return;
   const tab=await safeTab(tabId);
@@ -75,11 +96,19 @@ async function syncTabUpdated(tabId) {
     if(Object.keys(update).length)await chrome.bookmarks.update(node.id,update);
   } else {
     const groupId=await groupForWindow(s,tab.windowId);
-    if(!groupId)return;
+    if(!groupId) {
+      // The home workspace has no bookmark folder, but ordinary browser
+      // restoration should still remove its entry from our fallback journal.
+      if(s.windows[tab.windowId]?.active==="home" && s.holdingId!==tab.windowId) {
+        await reconcileClosedEntry(tab,null,s);
+      }
+      return;
+    }
     s.groups[groupId] ||= [];
-    // A user-added tab in an active shared workspace belongs to it.
+    // A user-added or restored tab belongs to the active shared group.
     if(!s.groups[groupId].includes(tabId))s.groups[groupId].push(tabId);
-    await linkExisting(s,groupId,tabId,tab);
+    const restored=await reconcileClosedEntry(tab,groupId,s);
+    if(!restored)await linkExisting(s,groupId,tabId,tab);
     await saveEngine(s);
   }
 }
@@ -123,23 +152,51 @@ async function syncReorder(windowId) {
     }
   }
 }
-async function restoreLastClosed() {
+async function restoreLastClosed(windowId) {
   const journal=(await chrome.storage.local.get(UNDO_KEY))[UNDO_KEY]||[];
   if(!journal.length)throw Error("Нет недавно закрытых вкладок");
+  if(!Number.isInteger(windowId) || !await normalWindow(windowId))throw Error("Не найдено окно Brave для восстановления");
   const [item,...rest]=journal;
-  const [folder]=await chrome.bookmarks.get(item.folderId);
+  const state=await readEngine();
+  const activeGroup=await groupForWindow(state,windowId);
+  // In an active shared workspace the restored tab belongs to that group;
+  // from home, keep a fallback bookmark in its original saved group.
+  const target=activeGroup || item.folderId;
+  const [folder]=await chrome.bookmarks.get(target);
   const rootId=(await chrome.storage.local.get("bw.rootFolderId"))["bw.rootFolderId"];
-  if(!folder || folder.parentId!==rootId || folder.url)throw Error("Исходная группа больше не доступна");
-  const created=await chrome.bookmarks.create({parentId:item.folderId,title:item.title,url:item.url,index:item.index});
-  await chrome.storage.local.set({[UNDO_KEY]:rest});
-  return {bookmarkId:created.id,folderId:item.folderId};
+  if(!folder || folder.parentId!==rootId || folder.url)throw Error("Группа восстановления недоступна");
+  let bookmark=null;
+  let tab=null;
+  try {
+    bookmark=await chrome.bookmarks.create({
+      parentId:target,title:item.title,url:item.url,
+      ...(target===item.folderId?{index:item.index}:{})
+    });
+    tab=await chrome.tabs.create({windowId,url:item.url,active:true});
+    if(activeGroup) {
+      state.links ||= {};
+      state.links[tab.id]={groupId:activeGroup,bookmarkId:bookmark.id};
+      state.groups[activeGroup] ||= [];
+      if(!state.groups[activeGroup].includes(tab.id))state.groups[activeGroup].push(tab.id);
+      await saveEngine(state);
+    }
+    // Consume only after both bookmark and actual tab were created.
+    await chrome.storage.local.set({[UNDO_KEY]:rest});
+    return {bookmarkId:bookmark.id,folderId:target,tabId:tab.id};
+  } catch(error) {
+    // The journal remains available if opening the tab fails. Never
+    // remove the recovered bookmark on an uncertain partial failure.
+    throw error;
+  }
 }
 chrome.tabs.onUpdated.addListener((tabId,change)=>{
   if(change.url!==undefined || change.title!==undefined)
     serialize(()=>syncTabUpdated(tabId));
 });
 chrome.tabs.onCreated.addListener(tab=>{
-  if(isWebUrl(tab.url))serialize(()=>syncTabUpdated(tab.id));
+  // Restored tabs can be born with a pending/blank URL. onUpdated below
+  // will adopt them as soon as the real URL becomes available.
+  serialize(()=>syncTabUpdated(tab.id));
 });
 chrome.tabs.onRemoved.addListener((tabId,info)=>serialize(()=>syncTabClosed(tabId,info)));
 chrome.tabs.onMoved.addListener((tabId,info)=>serialize(()=>syncReorder(info.windowId)));
@@ -160,7 +217,7 @@ chrome.runtime.onMessage.addListener((msg,sender,respond)=>{
         await saveEngine(s);
       }
     }
-    if(msg.type==="SYNC_RESTORE")return restoreLastClosed();
+    if(msg.type==="SYNC_RESTORE")return restoreLastClosed(msg.windowId);
     const settings=await chrome.storage.local.get([SYNC_OPT,UNDO_KEY]);
     return {enabled:!!settings[SYNC_OPT],closedCount:(settings[UNDO_KEY]||[]).length};
   }).then(respond,error=>respond({error:error.message||String(error)}));

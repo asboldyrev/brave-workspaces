@@ -352,12 +352,14 @@ $("sync-enable").addEventListener("change", async () => {
 });
 $("sync-restore").addEventListener("click",async()=>{
   try {
-    const response=await chrome.runtime.sendMessage({type:"SYNC_RESTORE"});
+    const response=await chrome.runtime.sendMessage({type:"SYNC_RESTORE",windowId});
     if(response?.error)throw Error(response.error);
-    selectedGroupId=response.folderId;
-    await chrome.storage.local.set({[SELECTED_KEY]:selectedGroupId});
+    if (response.folderId) {
+      selectedGroupId=response.folderId;
+      await chrome.storage.local.set({[SELECTED_KEY]:selectedGroupId});
+    }
     await render();
-    status("Закладка восстановлена. Открой её из списка группы.");
+    status("Вкладка и закладка восстановлены.");
   } catch(e){status(e.message,true);}
 });
 $("live-enable").addEventListener("change", async () => {
