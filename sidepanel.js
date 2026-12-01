@@ -8,6 +8,7 @@ let lastGroupData = [];
 let windowId = null;
 let liveMode = false;
 let liveWorkspace = "home";
+let syncEnabled = false;
 
 let rootId = null;
 let selectedGroupId = null;
@@ -200,6 +201,7 @@ async function render() {
   $("contents").hidden = !activeId;
   $("ws-open").disabled = !liveMode || !activeId || activeId === liveWorkspace;
   await refreshLiveStatus();
+  await refreshSyncStatus();
   if (activeId) {
     $("group-name").textContent = groups.find(g => g.id === activeId).title;
     $("group-count").textContent = activeNodes.length + " вкладок";
@@ -209,6 +211,14 @@ async function render() {
   $("workspace").hidden = false;
 }
 
+async function refreshSyncStatus() {
+  const response = await chrome.runtime.sendMessage({type:"SYNC_STATUS"});
+  if (response?.error) throw Error(response.error);
+  syncEnabled = !!response.enabled;
+  $("sync-enable").checked = syncEnabled;
+  $("sync-restore").disabled = !(response.closedCount > 0);
+  $("sync-info").textContent = "Недавно закрытых: " + response.closedCount;
+}
 async function refreshLiveStatus() {
   if (!liveMode || !windowId) {
     $("live-status").textContent = "Режим выключен";
@@ -328,6 +338,28 @@ $("refresh").addEventListener("click",()=>render().catch(e=>status(e.message,tru
 $("choose-root").addEventListener("click",()=>showSetup().catch(e=>status(e.message,true)));
 $("save-root").addEventListener("click",async()=>{rootId=$("root").value;await chrome.storage.local.set({[ROOT_KEY]:rootId});selectedGroupId=null;await chrome.storage.local.remove(SELECTED_KEY);await render();});
 $("new-group").addEventListener("click",showCreate);
+$("sync-enable").addEventListener("change", async () => {
+  const checked = $("sync-enable").checked;
+  try {
+    const response = await chrome.runtime.sendMessage({type:"SYNC_SET",enabled:checked});
+    if(response?.error) throw Error(response.error);
+    await refreshSyncStatus();
+    status(checked ? "Синхронизация включена. Проверь на тестовой группе." : "Синхронизация выключена.");
+  } catch(e) {
+    await refreshSyncStatus().catch(console.warn);
+    status(e.message,true);
+  }
+});
+$("sync-restore").addEventListener("click",async()=>{
+  try {
+    const response=await chrome.runtime.sendMessage({type:"SYNC_RESTORE"});
+    if(response?.error)throw Error(response.error);
+    selectedGroupId=response.folderId;
+    await chrome.storage.local.set({[SELECTED_KEY]:selectedGroupId});
+    await render();
+    status("Закладка восстановлена. Открой её из списка группы.");
+  } catch(e){status(e.message,true);}
+});
 $("live-enable").addEventListener("change", async () => {
   liveMode = $("live-enable").checked;
   await chrome.storage.local.set({"bw.liveModeEnabled":liveMode});

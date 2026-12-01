@@ -9,7 +9,7 @@
   <script src="sidepanel.js" defer></script>
 </head>
 <body>
-  <header class="top"><div><b>Brave Workspaces</b><small>Экспериментальная версия 0.4</small></div><button id="refresh" class="icon-button" title="Обновить" aria-label="Обновить"><span data-icon="refresh-cw"></span></button></header>
+  <header class="top"><div><b>Brave Workspaces</b><small>Экспериментальная версия 0.5</small></div><button id="refresh" class="icon-button" title="Обновить" aria-label="Обновить"><span data-icon="refresh-cw"></span></button></header>
   <section id="setup" hidden>
     <h2>Выбор папки</h2>
     <p>Выбери папку закладок, непосредственные дочерние папки которой станут группами. Вложенные папки внутри групп будут игнорироваться.</p>
@@ -26,6 +26,12 @@
       <label class="mode-check"><input id="live-enable" type="checkbox"> Включить экспериментальное переключение</label>
       <p>Обычные вкладки переносятся в отдельное минимизированное окно без закрытия. Пока это тестовый режим: не закрывай служебное окно и проверь работу на небольшом наборе вкладок.</p>
       <div id="live-status" class="mode-status">Режим выключен</div>
+    </section>
+    <section class="sync-mode">
+      <label class="mode-check"><input id="sync-enable" type="checkbox"> Синхронизация вкладок и закладок (экспериментально)</label>
+      <p>Работает только для общих групп с живыми вкладками. Закрытие вкладки удалит закладку — запись останется в журнале восстановления.</p>
+      <button id="sync-restore" class="secondary wide" disabled><span data-icon="bookmark"></span> Восстановить последнюю закрытую вкладку</button>
+      <div id="sync-info" class="mode-status"></div>
     </section>
     <section class="list-head"><strong>Закреплённые группы</strong><button id="new-group" class="icon-button" title="Новая группа" aria-label="Новая группа"><span data-icon="plus"></span></button></section>
     <div id="groups" class="pinned-groups" aria-label="Закреплённые группы"></div>

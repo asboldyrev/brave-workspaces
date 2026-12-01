@@ -9,7 +9,7 @@ const serialize = task => {
 };
 async function readEngine() {
   const values = await chrome.storage.session.get(ENGINE_KEY);
-  return values[ENGINE_KEY] || { holdingId: null, windows: {}, groups: {} };
+  return values[ENGINE_KEY] || { holdingId: null, windows: {}, groups: {}, links: {} };
 }
 async function saveEngine(state) { await chrome.storage.session.set({[ENGINE_KEY]: state}); }
 async function safeTab(id) { try { return await chrome.tabs.get(id); } catch { return null; } }
@@ -86,9 +86,14 @@ async function restoreGroup(state, groupId, windowId) {
     for (const bookmark of bookmarks) {
       const t=await chrome.tabs.create({windowId,url:bookmark.url,active:false});
       ids.push(t.id);
+      // Exact identity: first opening from bookmarks must not rely on URL
+      // matching (duplicate URLs can appear multiple times in one group).
+      state.links ||= {};
+      state.links[t.id]={groupId,bookmarkId:bookmark.id};
     }
   }
   state.groups[groupId]=ids;
+  await syncGroupOpened(state,groupId,ids);
   state.windows[windowId].active=groupId;
   if(ids.length) await chrome.tabs.update(ids[0],{active:true});
 }

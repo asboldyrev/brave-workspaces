@@ -52,3 +52,9 @@ button .lucide-icon{margin-right:5px}.icon-button{display:inline-flex;align-item
 .mode-status{font-size:13px;color:GrayText;margin-top:8px}
 #ws-open{display:block;width:calc(100% - 24px);margin:10px 12px}
 #ws-home{width:100%;margin-top:10px;font-size:13px}
+
+.sync-mode{margin:8px 12px 12px;padding:13px;border:1px solid color-mix(in srgb,CanvasText 18%,transparent);border-radius:9px}
+.sync-mode .mode-check{display:flex;align-items:flex-start;gap:8px;margin:0;font-size:14px;cursor:pointer}
+.sync-mode input[type=checkbox]{width:19px;height:19px;min-height:0;margin:1px 0;flex:none;accent-color:#fb542b}
+.sync-mode p{font-size:13px;margin:7px 0 0}
+#sync-info{font-size:13px;color:GrayText;margin-top:8px}

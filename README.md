@@ -1,6 +1,6 @@
 # Brave Workspaces
 
-A Manifest V3 side-panel extension. **Version 0.4.0 is a technical preview.**
+A Manifest V3 side-panel extension. **Version 0.5.0 is a technical preview.**
 
 ## Install
 
@@ -16,10 +16,24 @@ A Manifest V3 side-panel extension. **Version 0.4.0 is a technical preview.**
 - **New, experimental live switching**: each normal Brave window keeps its own home tabs. Click a group, enable the experimental switch, then click **Switch to this group**. The first activation opens bookmarks; subsequent switches transfer existing tab objects to a minimized holding window and back. Click **Return to home tabs** for the window's original tab set. An active shared group is transferred from a previous window rather than duplicated.
 - Runtime switching state is in `chrome.storage.session`, so tab IDs are not reused across browser restarts.
 
+## New in 0.5.0: optional live bookmark synchronization
+
+**Off by default.** Enable **Synchronization of tabs and bookmarks (experimental)** in the panel only after testing on a disposable group.
+
+- When an existing shared workspace is opened, browser tabs are matched by URL to individual bookmark IDs.
+- A new navigated HTTP(S) tab created in the currently active shared workspace generates a bookmark.
+- Navigating within a managed tab updates its bookmark URL and page title.
+- Moving an active workspace tab inside its browser window updates bookmark order.
+- Closing a managed shared tab deletes its bookmark, after a recovery record is persisted in `chrome.storage.local`. Restore with the panel's **Restore last closed tab** button. Native Ctrl+Shift+T integration is not yet implemented.
+- Closing an entire browser window **does not** delete its group's bookmarks. Home tabs, pinned tabs, internal pages and tabs not linked to bookmarks are not deleted.
+- Switching between groups moves existing tabs rather than closing them. A tab ID → bookmark ID map is stored in `chrome.storage.session`, so it is cleared after a browser restart.
+
+This initial engine does not yet reconcile *external bookmark edits* with live tabs, browser-restored tab instances, or all manual cross-window tab moves. If bookmarks from a selected group are deleted manually or Brave crashes, the reconciliation may need more work. Keep backups before enabling, and test with disposable bookmarks.
+
 ## Critical warnings
 
 - Live switching is opt-in and **not yet production ready**. **Test with disposable tabs.** The holding window is a real Brave window. Do not close it while using live switching; use the normal browser window and the sidebar to return home. The browser may still suspend background pages. Window close/restart, user dragging/moving tabs manually, pinned or special internal pages, and crashes can require manual recovery from the holding window.
-- Closing tabs in shared workspaces still **does not delete bookmarks**, deliberately, until a recovery journal and consistent multi-window reconciler exist. Bookmark list order and arbitrary browser tab additions are not yet fully synchronized. No Ctrl+Shift+T integration yet.
+- Closing tabs in linked shared workspaces **does delete bookmarks when experimental synchronization is enabled**. A local recovery journal is provided, but not guaranteed against complete data loss or sync failures. No Ctrl+Shift+T integration yet.
 - A side-panel entry click still opens that bookmark in a new tab; use the separate **Switch to this group** button to test group switching.
 - The initial home tab collection includes supported normal web pages; pinned tabs and internal pages stay visible across switches.
 - Only one browser session's live tab objects are preserved; restarting the browser may reload tabs based on bookmarks. The experimental mode does not promise background execution.
