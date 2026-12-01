@@ -22,3 +22,25 @@ nav{display:flex;gap:6px;margin-bottom:20px}nav button{flex:1}nav button.selecte
 #import-preview{padding:12px;margin-top:12px;border-radius:9px;background:color-mix(in srgb,CanvasText 6%,Canvas)}
 .preview-row{font-size:14px;overflow-wrap:anywhere;margin-top:8px;padding-top:8px;border-top:1px solid color-mix(in srgb,CanvasText 10%,transparent)}
 .preview-row small{display:block;color:GrayText} 
+[hidden]{display:none!important}
+.lucide-icon{display:inline-flex;align-items:center;justify-content:center;flex:none;width:20px;height:20px;vertical-align:middle}
+.lucide-icon svg{display:block;width:100%;height:100%}
+button .lucide-icon{margin-right:5px}.icon-button{display:inline-flex;align-items:center;justify-content:center;padding:8px;min-width:38px}
+.icon-button .lucide-icon{margin:0}.home strong{display:flex;align-items:center;gap:7px}
+.pinned-groups{max-height:392px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.all-groups-toggle{width:calc(100% - 24px);margin:7px 12px;display:flex;align-items:center;gap:8px;text-align:left;background:transparent}
+.all-groups-toggle #all-group-count{color:GrayText;margin-left:auto}
+.all-groups-toggle #all-chevron{margin-left:5px}
+#all-groups-panel{padding:8px 12px;border-bottom:1px solid color-mix(in srgb,CanvasText 15%,transparent)}
+#group-search{font-size:15px;margin-bottom:8px}
+.all-groups-list{max-height:320px;overflow-y:auto;scrollbar-width:thin}
+.group-row{display:flex;align-items:center;gap:3px;margin:2px 0}
+.group-row .entry{min-width:0;flex:1}
+.group-row .pin-button{padding:7px;min-width:35px;min-height:35px;flex:none;display:inline-flex;align-items:center;justify-content:center;color:GrayText}
+.group-row .pin-button .lucide-icon{margin:0;width:17px;height:17px}
+.group-row .pin-button.pinned{color:#fb542b}
+#active-unpinned{padding:0 12px}
+#active-unpinned::before{content:"Текущая группа";display:block;color:GrayText;font-size:13px;margin:8px 0 2px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+#manual-import{margin-top:14px;border:1px solid color-mix(in srgb,CanvasText 20%,transparent);padding:10px;border-radius:8px}
+#manual-import summary{cursor:pointer;font-size:14px;color:GrayText}

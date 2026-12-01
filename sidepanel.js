@@ -1,5 +1,11 @@
 const $ = id => document.getElementById(id);
 const ROOT_KEY = "bw.rootFolderId";
+const SELECTED_KEY = "bw.selectedGroup";
+const pinKey = () => `bw.pins.${rootId}`;
+let pinnedIds = [];
+let allGroupsExpanded = false;
+let lastGroupData = [];
+
 let rootId = null;
 let selectedGroupId = null;
 let folders = [];
@@ -40,14 +46,74 @@ async function showSetup() {
   }
   if (rootId) select.value = rootId;
 }
+async function loadPins(groups) {
+  const stored = await chrome.storage.local.get(pinKey());
+  if (Object.prototype.hasOwnProperty.call(stored, pinKey())) {
+    pinnedIds = stored[pinKey()].filter(id => groups.some(group => group.id === id));
+  } else {
+    pinnedIds = groups.slice(0, 8).map(group => group.id);
+    await chrome.storage.local.set({[pinKey()]: pinnedIds});
+  }
+}
 async function getGroups() {
   if (!rootId) return [];
   const children = await chrome.bookmarks.getChildren(rootId);
   return children.filter(n => !n.url);
 }
+function groupRow(group, count, activeId, usePinButton=true) {
+  const row = document.createElement("div");
+  row.className = "group-row";
+  const open = document.createElement("button");
+  open.className = "entry" + (activeId === group.id ? " active" : "");
+  open.append(icon(activeId === group.id ? "folder-open" : "folder"));
+  const label = document.createElement("span");
+  label.className = "label";
+  label.textContent = group.title || "Без названия";
+  const number = document.createElement("span");
+  number.className = "count";
+  number.textContent = String(count);
+  open.append(label, number);
+  open.addEventListener("click", async () => {
+    selectedGroupId = group.id;
+    await chrome.storage.local.set({[SELECTED_KEY]: group.id});
+    await render();
+  });
+  row.append(open);
+  if (usePinButton) {
+    const pinned = pinnedIds.includes(group.id);
+    const pin = document.createElement("button");
+    pin.className = "pin-button" + (pinned ? " pinned" : "");
+    pin.title = pinned ? "Открепить группу" : "Закрепить группу";
+    pin.setAttribute("aria-label", pin.title + ": " + group.title);
+    pin.append(icon(pinned ? "pin-off" : "pin"));
+    pin.addEventListener("click", async () => {
+      pinnedIds = pinned
+        ? pinnedIds.filter(id => id !== group.id)
+        : [...pinnedIds, group.id];
+      await chrome.storage.local.set({[pinKey()]: pinnedIds});
+      await render();
+    });
+    row.append(pin);
+  }
+  return row;
+}
+function renderAllGroups() {
+  const list = $("all-groups");
+  const needle = $("group-search").value.trim().toLocaleLowerCase();
+  const frag = document.createDocumentFragment();
+  for (const {group, count} of lastGroupData) {
+    if (needle && !(group.title || "").toLocaleLowerCase().includes(needle)) continue;
+    frag.append(groupRow(group, count, selectedGroupId));
+  }
+  if (!frag.childNodes.length) {
+    const empty = document.createElement("div");
+    empty.className = "empty";
+    empty.textContent = "Группы не найдены";
+    frag.append(empty);
+  }
+  list.replaceChildren(frag);
+}
 async function render() {
-  // A bookmark event can arrive while a previous render is awaiting an API call.
-  // Only the latest render is allowed to update the DOM.
   const version = ++renderVersion;
   if (!rootId) return showSetup();
   const currentRoot = rootId;
@@ -65,33 +131,38 @@ async function render() {
     return {group, count: children.filter(n => !!n.url).length};
   }));
   if (version !== renderVersion) return;
-
+  await loadPins(groups);
+  if (version !== renderVersion) return;
   const activeId = groups.some(g => g.id === selectedGroupId) ? selectedGroupId : null;
   let activeNodes = [];
-  if (activeId) {
-    // All network/API work finishes before any list node is replaced.
-    activeNodes = (await chrome.bookmarks.getChildren(activeId)).filter(n => !!n.url);
-  }
+  if (activeId) activeNodes = (await chrome.bookmarks.getChildren(activeId)).filter(n => !!n.url);
   if (version !== renderVersion) return;
-
   selectedGroupId = activeId;
-  const groupFragment = document.createDocumentFragment();
+  lastGroupData = groupData;
+
+  const pinnedFragment = document.createDocumentFragment();
   for (const {group, count} of groupData) {
-    const button = document.createElement("button");
-    button.className = "entry" + (activeId === group.id ? " active" : "");
-    const label = document.createElement("span");
-    label.className = "label";
-    label.textContent = "▸ " + group.title;
-    const counter = document.createElement("span");
-    counter.className = "count";
-    counter.textContent = String(count);
-    button.append(label, counter);
-    button.addEventListener("click", async () => {
-      selectedGroupId = group.id;
-      await render();
-    });
-    groupFragment.append(button);
+    if (pinnedIds.includes(group.id)) pinnedFragment.append(groupRow(group, count, activeId));
   }
+  if (!pinnedFragment.childNodes.length) {
+    const info = document.createElement("div");
+    info.className = "empty";
+    info.textContent = "Закрепи нужные группы через «Все группы»";
+    pinnedFragment.append(info);
+  }
+  $("groups").replaceChildren(pinnedFragment);
+
+  const unpinned = $("active-unpinned");
+  const current = groupData.find(item => item.group.id === activeId);
+  unpinned.hidden = !current || pinnedIds.includes(activeId);
+  unpinned.replaceChildren();
+  if (!unpinned.hidden) unpinned.append(groupRow(current.group, current.count, activeId));
+
+  $("all-group-count").textContent = String(groups.length);
+  $("all-groups-panel").hidden = !allGroupsExpanded;
+  $("all-groups-toggle").setAttribute("aria-expanded", String(allGroupsExpanded));
+  $("all-chevron").replaceChildren(icon(allGroupsExpanded ? "chevron-up" : "chevron-down"));
+  if (allGroupsExpanded) renderAllGroups();
 
   const itemFragment = document.createDocumentFragment();
   if (activeId) {
@@ -99,16 +170,17 @@ async function render() {
       const button = document.createElement("button");
       button.className = "entry";
       button.title = node.url;
+      button.append(icon("external-link"));
       const label = document.createElement("span");
       label.className = "label";
-      label.textContent = "◦ " + (node.title || node.url);
+      label.textContent = node.title || node.url;
       button.append(label);
       button.addEventListener("click", async () => {
         try {
           const response = await chrome.runtime.sendMessage({type:"OPEN_BOOKMARK",bookmarkId:node.id});
           if (response?.error) throw Error(response.error);
           status("Вкладка открыта");
-        } catch(e) { status(e.message, true); }
+        } catch(e) { status(e.message,true); }
       });
       itemFragment.append(button);
     }
@@ -120,9 +192,7 @@ async function render() {
     }
   }
 
-  // Commit one coherent snapshot without awaits between DOM mutations.
   $("root-name").textContent = root?.title || "Выбранная папка";
-  $("groups").replaceChildren(groupFragment);
   $("items").replaceChildren(itemFragment);
   $("contents").hidden = !activeId;
   if (activeId) {
@@ -137,9 +207,10 @@ async function render() {
 function isYandexShareLink(value) {
   try {
     const url = new URL(value);
+    if (url.protocol !== "https:" || url.username || url.password) return false;
     const parts = url.pathname.split("/").filter(Boolean);
-    return url.protocol === "https:" &&
-      url.hostname === "browser.yandex.ru" &&
+    if (url.hostname === "ya.cc") return parts.length === 2 && parts[0] === "t" && /^[A-Za-z0-9_-]+$/.test(parts[1]);
+    return url.hostname === "browser.yandex.ru" &&
       parts.length === 2 && parts[0] === "tab-groupings-share" &&
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(parts[1]);
   } catch { return false; }
@@ -197,15 +268,33 @@ async function createGroup(name, urls=[]) {
   } finally {
     groupMutationInProgress = false;
   }
-  if (folder) selectedGroupId = folder.id;
+  if (folder) {
+    selectedGroupId = folder.id;
+    await chrome.storage.local.set({[SELECTED_KEY]:folder.id});
+  }
   await render();
   if (importError) status("Часть ссылок не импортирована: " + importError.message, true);
 }
 
 $("refresh").addEventListener("click",()=>render().catch(e=>status(e.message,true)));
 $("choose-root").addEventListener("click",()=>showSetup().catch(e=>status(e.message,true)));
-$("save-root").addEventListener("click",async()=>{rootId=$("root").value;await chrome.storage.local.set({[ROOT_KEY]:rootId});selectedGroupId=null;await render();});
+$("save-root").addEventListener("click",async()=>{rootId=$("root").value;await chrome.storage.local.set({[ROOT_KEY]:rootId});selectedGroupId=null;await chrome.storage.local.remove(SELECTED_KEY);await render();});
 $("new-group").addEventListener("click",showCreate);
+$("all-groups-toggle").addEventListener("click", () => {
+  allGroupsExpanded = !allGroupsExpanded;
+  $("all-groups-panel").hidden = !allGroupsExpanded;
+  $("all-groups-toggle").setAttribute("aria-expanded", String(allGroupsExpanded));
+  $("all-chevron").replaceChildren(icon(allGroupsExpanded ? "chevron-up" : "chevron-down"));
+  if (allGroupsExpanded) {
+    renderAllGroups();
+    $("group-search").focus();
+  }
+});
+$("group-search").addEventListener("input", renderAllGroups);
+document.querySelectorAll("[data-icon]").forEach(node => {
+  const name = node.dataset.icon;
+  node.replaceChildren(icon(name));
+});
 async function addBookmarkToGroup(url, title) {
   if (!selectedGroupId) throw Error("Сначала выбери группу");
   const normalized = validUrl(url);
@@ -228,7 +317,7 @@ $("add-current").addEventListener("click",async()=>{
 $("fetch-yandex").addEventListener("click",async()=>{
   try{
     const link=$("yandex-link").value.trim();
-    if(!isYandexShareLink(link)) throw Error("Вставь корректную ссылку на группу browser.yandex.ru");
+    if(!isYandexShareLink(link)) throw Error("Вставь ссылку ya.cc/t/... или browser.yandex.ru/tab-groupings-share/...");
     status("Загрузка опубликованной группы…");
     const controller = new AbortController();
     const timeout = setTimeout(()=>controller.abort(),12000);
@@ -236,6 +325,7 @@ $("fetch-yandex").addEventListener("click",async()=>{
     try { response=await fetch(link,{credentials:"omit",signal:controller.signal}); }
     finally {clearTimeout(timeout);}
     if(!response.ok) throw Error("Яндекс вернул HTTP "+response.status);
+    if (!isYandexShareLink(response.url) || new URL(response.url).hostname !== "browser.yandex.ru") throw Error("Короткая ссылка ведёт не на опубликованную группу Яндекс Браузера");
     const html=await response.text();
     if(html.length>3000000) throw Error("Слишком большой ответ сервера");
     showImportPreview(parseYandexHtml(html));
@@ -277,4 +367,4 @@ chrome.bookmarks.onCreated.addListener(onBookmarksChanged);
 chrome.bookmarks.onRemoved.addListener(onBookmarksChanged);
 chrome.bookmarks.onChanged.addListener(onBookmarksChanged);
 chrome.bookmarks.onMoved.addListener(onBookmarksChanged);
-(async()=>{const saved=await chrome.storage.local.get(ROOT_KEY);rootId=saved[ROOT_KEY]||null;await render();})().catch(e=>status(e.message,true));
+(async()=>{const saved=await chrome.storage.local.get(ROOT_KEY);rootId=saved[ROOT_KEY]||null;const other=await chrome.storage.local.get(SELECTED_KEY);selectedGroupId=other[SELECTED_KEY]||null;await render();})().catch(e=>status(e.message,true));

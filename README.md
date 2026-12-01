@@ -10,7 +10,7 @@ An early **Manifest V3 / Brave side-panel** prototype for managing bookmark-back
 4. Pin the extension and click its icon to open the side panel.
 5. Pick a root bookmarks folder. **Only direct subfolders** are treated as groups; nested folders are ignored.
 
-## Implemented in 0.2.0
+## Implemented in 0.3.0
 
 - Choose and persist the root bookmark folder.
 - Show groups and the bookmarks directly inside each group, in order.
@@ -18,6 +18,12 @@ An early **Manifest V3 / Brave side-panel** prototype for managing bookmark-back
 - Add the currently active page or a manually entered HTTP(S) URL to an existing group.
 - Import a Yandex shared group by URL from **New group → Import**, with a preview before saving. Falls back to pasting saved HTML or a list of URLs when the page cannot be fetched.
 - Font size raised to 16px, bigger buttons and inputs.
+- Pinned groups: initially first eight, each can be pinned/unpinned; pinned list is independently scrollable.
+- Non-pinned selected group remains visible; the full catalog is collapsed behind **All groups** with search.
+- Local pin state is stored per selected root bookmarks folder; the selected group is remembered.
+- `ya.cc/t/...` short URLs are accepted and followed; only a final `browser.yandex.ru/tab-groupings-share/...` page is parsed.
+- Manual HTML import is hidden in the **Additional** disclosure.
+- UI icons use locally bundled SVGs from the Lucide project, without CDN requests.
 - Open a bookmarked URL in a real browser tab.
 - Keep the bookmark URL and title updated for tabs opened *through this extension*.
 
@@ -42,5 +48,9 @@ The main unresolved technical spike is safe retention of live tabs during worksp
 - `tabs`: open tabs and monitor navigation/title changes.
 - `storage`: remember settings and managed tab mappings.
 - `sidePanel`: render the UI.
-- Host permission limited to `https://browser.yandex.ru/*` to fetch user-provided Yandex group share pages.
+- Host permissions `https://browser.yandex.ru/*` and `https://ya.cc/*` to fetch user-provided Yandex group share pages and follow short links.
 No host permissions, content scripts, remote code, or external dependencies.
+
+## Third-party assets
+
+Lucide SVG icons from https://github.com/lucide-icons/lucide, distributed under the ISC license. See `LUCIDE-LICENSE.txt`.

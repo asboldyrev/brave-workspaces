@@ -5,10 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Brave Workspaces</title>
   <link rel="stylesheet" href="sidepanel.css">
+  <script src="lucide-icons.js" defer></script>
   <script src="sidepanel.js" defer></script>
 </head>
 <body>
-  <header class="top"><div><b>Brave Workspaces</b><small>Предварительная версия 0.1</small></div><button id="refresh" title="Обновить">↻</button></header>
+  <header class="top"><div><b>Brave Workspaces</b><small>Предварительная версия 0.3</small></div><button id="refresh" class="icon-button" title="Обновить" aria-label="Обновить"><span data-icon="refresh-cw"></span></button></header>
   <section id="setup" hidden>
     <h2>Выбор папки</h2>
     <p>Выбери папку закладок, непосредственные дочерние папки которой станут группами. Вложенные папки внутри групп будут игнорироваться.</p>
@@ -17,36 +18,43 @@
     <button id="save-root" class="primary">Использовать эту папку</button>
   </section>
   <main id="workspace" hidden>
-    <div class="toolbar"><span id="root-name"></span><button id="choose-root" title="Сменить папку">⚙</button></div>
-    <section class="home"><strong>⌂ Вкладки окна</strong><small>Управление домашними вкладками — следующий этап</small></section>
-    <section class="list-head"><strong>Общие группы</strong><button id="new-group">＋</button></section>
-    <div id="groups"></div>
+    <div class="toolbar"><span id="root-name"></span><button id="choose-root" class="icon-button" title="Сменить папку" aria-label="Сменить папку"><span data-icon="settings"></span></button></div>
+    <section class="home"><strong><span data-icon="house"></span> Вкладки окна</strong><small>Управление домашними вкладками — следующий этап</small></section>
+    <section class="list-head"><strong>Закреплённые группы</strong><button id="new-group" class="icon-button" title="Новая группа" aria-label="Новая группа"><span data-icon="plus"></span></button></section>
+    <div id="groups" class="pinned-groups" aria-label="Закреплённые группы"></div>
+    <div id="active-unpinned" hidden></div>
+    <button id="all-groups-toggle" class="all-groups-toggle" aria-expanded="false"><span data-icon="list"></span> Все группы <span id="all-group-count"></span><span id="all-chevron" data-icon="chevron-down"></span></button>
+    <section id="all-groups-panel" hidden>
+      <label class="sr-only" for="group-search">Поиск группы</label>
+      <input id="group-search" type="search" placeholder="Поиск группы…">
+      <div id="all-groups" class="all-groups-list"></div>
+    </section>
     <section id="contents" hidden>
       <div class="list-head"><strong id="group-name"></strong><span id="group-count"></span></div>
       <div id="items"></div>
       <div class="add-links">
         <strong>Добавить вкладку в группу</strong>
-        <button id="add-current" class="secondary wide">＋ Текущая вкладка</button>
+        <button id="add-current" class="secondary wide"><span data-icon="plus"></span> Текущая вкладка</button>
         <label for="add-url">Или адрес сайта</label>
         <input id="add-url" type="url" placeholder="https://example.com">
-        <button id="add-url-button" class="secondary wide">＋ Добавить ссылку</button>
+        <button id="add-url-button" class="secondary wide"><span data-icon="plus"></span> Добавить ссылку</button>
       </div>
     </section>
   </main>
   <section id="create" hidden>
-    <div class="toolbar"><button id="back">← Назад</button></div>
+    <div class="toolbar"><button id="back"><span data-icon="arrow-left"></span> Назад</button></div>
     <h2>Новая группа</h2>
     <nav><button class="selected" data-mode="blank">Создать</button><button data-mode="import">Импорт</button></nav>
     <div id="blank-form"><label for="new-name">Название группы</label><input id="new-name" placeholder="Например, Проекты"><button id="create-group" class="primary">Создать группу</button></div>
     <div id="import-form" hidden>
-      <label for="yandex-link">Ссылка Яндекс Браузера (экспериментально)</label>
-      <input id="yandex-link" placeholder="https://browser.yandex.ru/tab-groupings-share/…">
+      <label for="yandex-link">Ссылка на группу Яндекс Браузера</label>
+      <input id="yandex-link" placeholder="https://ya.cc/t/... или browser.yandex.ru/...">
       <button id="fetch-yandex" class="secondary wide">Получить группу по ссылке</button>
       <p id="import-hint">Получим название и вкладки из опубликованной страницы Яндекса. Перед импортом покажем предпросмотр. Если страница недоступна, можно вставить URL вручную.</p>
       <div id="import-preview" hidden><strong>Предпросмотр</strong><div id="preview-items"></div></div>
-      <label for="import-html">Если автоматическая загрузка недоступна: HTML-код страницы (необязательно)</label>
+      <details id="manual-import"><summary>Дополнительно: импорт из HTML страницы</summary><label for="import-html">Исходный HTML страницы Яндекса</label>
       <textarea id="import-html" rows="3" placeholder="Вставь исходный HTML страницы Яндекса"></textarea>
-      <button id="parse-html" class="secondary wide">Прочитать HTML</button>
+      <button id="parse-html" class="secondary wide">Прочитать HTML</button></details>
       <label for="import-name">Название импортируемой группы</label>
       <input id="import-name" placeholder="Например, Импорт из Яндекса">
       <label for="import-urls">Адреса сайтов</label>
