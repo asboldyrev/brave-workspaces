@@ -4,6 +4,8 @@ let rootId = null;
 let selectedGroupId = null;
 let folders = [];
 let importedPreview = null;
+let renderVersion = 0;
+let groupMutationInProgress = false;
 
 function status(message, error = false) {
   $("status").textContent = message;
@@ -26,6 +28,7 @@ async function bookmarkFolders() {
   return result;
 }
 async function showSetup() {
+  ++renderVersion;
   $("setup").hidden = false; $("workspace").hidden = true; $("create").hidden = true;
   folders = await bookmarkFolders();
   const select = $("root"); select.replaceChildren();
@@ -43,44 +46,92 @@ async function getGroups() {
   return children.filter(n => !n.url);
 }
 async function render() {
+  // A bookmark event can arrive while a previous render is awaiting an API call.
+  // Only the latest render is allowed to update the DOM.
+  const version = ++renderVersion;
   if (!rootId) return showSetup();
-  $("setup").hidden = true; $("create").hidden = true; $("workspace").hidden = false;
-  let root;
-  try { [root] = await chrome.bookmarks.get(rootId); }
-  catch { rootId = null; return showSetup(); }
-  $("root-name").textContent = root?.title || "Выбранная папка";
-  const groups = await getGroups();
-  const container = $("groups"); container.replaceChildren();
-  for (const group of groups) {
-    const button = document.createElement("button"); button.className = "entry" + (selectedGroupId===group.id?" active":"");
-    const label = document.createElement("span"); label.className = "label"; label.textContent = "▸ " + group.title;
-    const count = document.createElement("span"); count.className="count";
+  const currentRoot = rootId;
+  let root, groups;
+  try {
+    [root] = await chrome.bookmarks.get(currentRoot);
+    groups = (await chrome.bookmarks.getChildren(currentRoot)).filter(n => !n.url);
+  } catch {
+    if (version !== renderVersion) return;
+    rootId = null;
+    return showSetup();
+  }
+  const groupData = await Promise.all(groups.map(async group => {
     const children = await chrome.bookmarks.getChildren(group.id);
-    count.textContent = String(children.filter(n => !!n.url).length);
-    button.append(label,count);
-    button.addEventListener("click",async()=>{ selectedGroupId=group.id; await render(); });
-    container.append(button);
+    return {group, count: children.filter(n => !!n.url).length};
+  }));
+  if (version !== renderVersion) return;
+
+  const activeId = groups.some(g => g.id === selectedGroupId) ? selectedGroupId : null;
+  let activeNodes = [];
+  if (activeId) {
+    // All network/API work finishes before any list node is replaced.
+    activeNodes = (await chrome.bookmarks.getChildren(activeId)).filter(n => !!n.url);
   }
-  if (selectedGroupId && !groups.some(g=>g.id===selectedGroupId)) selectedGroupId=null;
-  $("contents").hidden = !selectedGroupId;
-  if (selectedGroupId) {
-    const group = groups.find(g=>g.id===selectedGroupId);
-    $("group-name").textContent=group.title;
-    const nodes = (await chrome.bookmarks.getChildren(group.id)).filter(n=>!!n.url);
-    $("group-count").textContent=nodes.length+" вкладок";
-    const items=$("items"); items.replaceChildren();
-    for (const node of nodes) {
-      const button=document.createElement("button"); button.className="entry"; button.title=node.url;
-      const label=document.createElement("span");label.className="label";label.textContent="◦ "+(node.title||node.url);
+  if (version !== renderVersion) return;
+
+  selectedGroupId = activeId;
+  const groupFragment = document.createDocumentFragment();
+  for (const {group, count} of groupData) {
+    const button = document.createElement("button");
+    button.className = "entry" + (activeId === group.id ? " active" : "");
+    const label = document.createElement("span");
+    label.className = "label";
+    label.textContent = "▸ " + group.title;
+    const counter = document.createElement("span");
+    counter.className = "count";
+    counter.textContent = String(count);
+    button.append(label, counter);
+    button.addEventListener("click", async () => {
+      selectedGroupId = group.id;
+      await render();
+    });
+    groupFragment.append(button);
+  }
+
+  const itemFragment = document.createDocumentFragment();
+  if (activeId) {
+    for (const node of activeNodes) {
+      const button = document.createElement("button");
+      button.className = "entry";
+      button.title = node.url;
+      const label = document.createElement("span");
+      label.className = "label";
+      label.textContent = "◦ " + (node.title || node.url);
       button.append(label);
-      button.addEventListener("click",async()=>{
-        try {const response=await chrome.runtime.sendMessage({type:"OPEN_BOOKMARK",bookmarkId:node.id});if(response?.error)throw Error(response.error);status("Вкладка открыта");}
-        catch(e){status(e.message,true);}
+      button.addEventListener("click", async () => {
+        try {
+          const response = await chrome.runtime.sendMessage({type:"OPEN_BOOKMARK",bookmarkId:node.id});
+          if (response?.error) throw Error(response.error);
+          status("Вкладка открыта");
+        } catch(e) { status(e.message, true); }
       });
-      items.append(button);
+      itemFragment.append(button);
     }
-    if(!nodes.length){const empty=document.createElement("div");empty.className="empty";empty.textContent="Пока нет вкладок";items.append(empty);}
+    if (!activeNodes.length) {
+      const empty = document.createElement("div");
+      empty.className = "empty";
+      empty.textContent = "Пока нет вкладок";
+      itemFragment.append(empty);
+    }
   }
+
+  // Commit one coherent snapshot without awaits between DOM mutations.
+  $("root-name").textContent = root?.title || "Выбранная папка";
+  $("groups").replaceChildren(groupFragment);
+  $("items").replaceChildren(itemFragment);
+  $("contents").hidden = !activeId;
+  if (activeId) {
+    $("group-name").textContent = groups.find(g => g.id === activeId).title;
+    $("group-count").textContent = activeNodes.length + " вкладок";
+  }
+  $("setup").hidden = true;
+  $("create").hidden = true;
+  $("workspace").hidden = false;
 }
 
 function isYandexShareLink(value) {
@@ -120,26 +171,37 @@ function showImportPreview(group) {
   status("Найдено вкладок: "+group.tabs.length+". Проверь список и нажми «Создать группу из списка».");
 }
 function showCreate() {
+  ++renderVersion;
   importedPreview = null;
   $("workspace").hidden=true; $("setup").hidden=true; $("create").hidden=false; status("");
 }
 async function createGroup(name, urls=[]) {
-  name=name.trim();
-  if(!name) throw Error("Укажи название группы");
-  if(!rootId) throw Error("Сначала выбери корневую папку");
-  const folder=await chrome.bookmarks.create({parentId:rootId,title:name});
+  name = name.trim();
+  if (!name) throw Error("Укажи название группы");
+  if (!rootId) throw Error("Сначала выбери корневую папку");
+  groupMutationInProgress = true;
+  let folder;
+  let importError = null;
   try {
+    folder = await chrome.bookmarks.create({parentId:rootId,title:name});
     for (const entry of urls) {
       const url = typeof entry === "string" ? entry : entry.url;
       const title = typeof entry === "string" ? new URL(url).hostname : entry.title || new URL(url).hostname;
-      await chrome.bookmarks.create({parentId:folder.id,title,url});
+      try {
+        await chrome.bookmarks.create({parentId:folder.id,title,url});
+      } catch (error) {
+        importError = error;
+        break;
+      }
     }
-  } catch (error) {
-    status("Группа создана, но часть URL не удалось импортировать: "+error.message,true);
+  } finally {
+    groupMutationInProgress = false;
   }
-  selectedGroupId=folder.id;
+  if (folder) selectedGroupId = folder.id;
   await render();
+  if (importError) status("Часть ссылок не импортирована: " + importError.message, true);
 }
+
 $("refresh").addEventListener("click",()=>render().catch(e=>status(e.message,true)));
 $("choose-root").addEventListener("click",()=>showSetup().catch(e=>status(e.message,true)));
 $("save-root").addEventListener("click",async()=>{rootId=$("root").value;await chrome.storage.local.set({[ROOT_KEY]:rootId});selectedGroupId=null;await render();});
@@ -208,8 +270,11 @@ document.querySelectorAll("[data-mode]").forEach(button=>{
     document.querySelectorAll("[data-mode]").forEach(b=>b.classList.toggle("selected",b===button));
   });
 });
-chrome.bookmarks.onCreated.addListener(()=>render().catch(console.warn));
-chrome.bookmarks.onRemoved.addListener(()=>render().catch(console.warn));
-chrome.bookmarks.onChanged.addListener(()=>render().catch(console.warn));
-chrome.bookmarks.onMoved.addListener(()=>render().catch(console.warn));
+function onBookmarksChanged() {
+  if (!groupMutationInProgress) render().catch(console.warn);
+}
+chrome.bookmarks.onCreated.addListener(onBookmarksChanged);
+chrome.bookmarks.onRemoved.addListener(onBookmarksChanged);
+chrome.bookmarks.onChanged.addListener(onBookmarksChanged);
+chrome.bookmarks.onMoved.addListener(onBookmarksChanged);
 (async()=>{const saved=await chrome.storage.local.get(ROOT_KEY);rootId=saved[ROOT_KEY]||null;await render();})().catch(e=>status(e.message,true));
