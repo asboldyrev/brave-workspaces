@@ -1,56 +1,33 @@
 # Brave Workspaces
 
-An early **Manifest V3 / Brave side-panel** prototype for managing bookmark-backed workspace groups.
+A Manifest V3 side-panel extension. **Version 0.4.0 is a technical preview.**
 
-## Install locally
+## Install
 
-1. Clone or download the repository.
-2. Open `brave://extensions`, enable **Developer mode**.
-3. Choose **Load unpacked** and select the repository folder.
-4. Pin the extension and click its icon to open the side panel.
-5. Pick a root bookmarks folder. **Only direct subfolders** are treated as groups; nested folders are ignored.
+1. Download the `feat/initial-extension` branch, unpack it.
+2. Go to `brave://extensions`, enable Developer mode, choose Load unpacked.
+3. Select a root bookmarks folder. Direct subfolders are groups; direct URL bookmarks are their entries.
 
-## Implemented in 0.3.0
+## Implemented
 
-- Choose and persist the root bookmark folder.
-- Show groups and the bookmarks directly inside each group, in order.
-- Create a group as a new bookmark folder.
-- Add the currently active page or a manually entered HTTP(S) URL to an existing group.
-- Import a Yandex shared group by URL from **New group → Import**, with a preview before saving. Falls back to pasting saved HTML or a list of URLs when the page cannot be fetched.
-- Font size raised to 16px, bigger buttons and inputs.
-- Pinned groups: initially first eight, each can be pinned/unpinned; pinned list is independently scrollable.
-- Non-pinned selected group remains visible; the full catalog is collapsed behind **All groups** with search.
-- Local pin state is stored per selected root bookmarks folder; the selected group is remembered.
-- `ya.cc/t/...` short URLs are accepted and followed; only a final `browser.yandex.ru/tab-groupings-share/...` page is parsed.
-- Manual HTML import is hidden in the **Additional** disclosure.
-- UI icons use locally bundled SVGs from the Lucide project, without CDN requests.
-- Open a bookmarked URL in a real browser tab.
-- Keep the bookmark URL and title updated for tabs opened *through this extension*.
+- Bookmark-backed groups, add URLs, import from Yandex share links (`ya.cc/t` or full URL), optional pasted HTML, and manual URL list.
+- Pinned groups with search and scroll, locally bundled Lucide icons.
+- Bookmark URLs/titles update for links opened through the sidebar.
+- **New, experimental live switching**: each normal Brave window keeps its own home tabs. Click a group, enable the experimental switch, then click **Switch to this group**. The first activation opens bookmarks; subsequent switches transfer existing tab objects to a minimized holding window and back. Click **Return to home tabs** for the window's original tab set. An active shared group is transferred from a previous window rather than duplicated.
+- Runtime switching state is in `chrome.storage.session`, so tab IDs are not reused across browser restarts.
 
-## Intentionally NOT implemented yet
+## Critical warnings
 
-- Import from Yandex HTML is implemented using the published group's `main h1.title` and `ul.tabs li a.link` markup. URL fetch may be blocked by Yandex or fail if its markup changes; paste HTML manually as fallback.
-- Native Yandex-style workspace switching or background preservation of live tabs.
-- Synchronizing *all* tabs, closing a tab => deleting its bookmark, cross-window replication, tab reordering, and Ctrl+Shift+T restoration.
-- Home workspace per window.
-
-These need a tested tab identity + reconciliation engine, a recoverable deletion journal, and protection against losing synced bookmarks when windows close or extension-generated actions occur. **Do not treat this preview as a replacement for an existing session manager.**
-
-## Planned model
-
-The selected root folder's direct subfolders are global workspaces, their direct URL bookmarks are tabs. Each browser window also has an independent local-only home workspace. Cross-window groups share bookmark-backed identities. When a page navigates, its bookmark URL and title should follow the current document, while moving or closing a tab should update the corresponding bookmark and a recovery journal.
-
-The main unresolved technical spike is safe retention of live tabs during workspace switching. Moving tabs to a minimized holding window is a candidate, but native Brave/Chrome extension APIs cannot hide tab strips, and browsers may still suspend background pages.
+- Live switching is opt-in and **not yet production ready**. **Test with disposable tabs.** The holding window is a real Brave window. Do not close it while using live switching; use the normal browser window and the sidebar to return home. The browser may still suspend background pages. Window close/restart, user dragging/moving tabs manually, pinned or special internal pages, and crashes can require manual recovery from the holding window.
+- Closing tabs in shared workspaces still **does not delete bookmarks**, deliberately, until a recovery journal and consistent multi-window reconciler exist. Bookmark list order and arbitrary browser tab additions are not yet fully synchronized. No Ctrl+Shift+T integration yet.
+- A side-panel entry click still opens that bookmark in a new tab; use the separate **Switch to this group** button to test group switching.
+- The initial home tab collection includes supported normal web pages; pinned tabs and internal pages stay visible across switches.
+- Only one browser session's live tab objects are preserved; restarting the browser may reload tabs based on bookmarks. The experimental mode does not promise background execution.
 
 ## Permissions
 
-- `bookmarks`: read and create folders/bookmarks, update opened bookmark metadata.
-- `tabs`: open tabs and monitor navigation/title changes.
-- `storage`: remember settings and managed tab mappings.
-- `sidePanel`: render the UI.
-- Host permissions `https://browser.yandex.ru/*` and `https://ya.cc/*` to fetch user-provided Yandex group share pages and follow short links.
-No host permissions, content scripts, remote code, or external dependencies.
+`bookmarks`, `storage`, `tabs`, `windows`, `sidePanel`, and host permissions limited to `browser.yandex.ru` and `ya.cc` for Yandex import.
 
-## Third-party assets
+## Third party
 
-Lucide SVG icons from https://github.com/lucide-icons/lucide, distributed under the ISC license. See `LUCIDE-LICENSE.txt`.
+Lucide SVGs under ISC license; see `LUCIDE-LICENSE.txt`.

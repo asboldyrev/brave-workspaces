@@ -9,7 +9,7 @@
   <script src="sidepanel.js" defer></script>
 </head>
 <body>
-  <header class="top"><div><b>Brave Workspaces</b><small>Предварительная версия 0.3</small></div><button id="refresh" class="icon-button" title="Обновить" aria-label="Обновить"><span data-icon="refresh-cw"></span></button></header>
+  <header class="top"><div><b>Brave Workspaces</b><small>Экспериментальная версия 0.4</small></div><button id="refresh" class="icon-button" title="Обновить" aria-label="Обновить"><span data-icon="refresh-cw"></span></button></header>
   <section id="setup" hidden>
     <h2>Выбор папки</h2>
     <p>Выбери папку закладок, непосредственные дочерние папки которой станут группами. Вложенные папки внутри групп будут игнорироваться.</p>
@@ -19,7 +19,14 @@
   </section>
   <main id="workspace" hidden>
     <div class="toolbar"><span id="root-name"></span><button id="choose-root" class="icon-button" title="Сменить папку" aria-label="Сменить папку"><span data-icon="settings"></span></button></div>
-    <section class="home"><strong><span data-icon="house"></span> Вкладки окна</strong><small>Управление домашними вкладками — следующий этап</small></section>
+    <section class="home"><strong><span data-icon="house"></span> Вкладки окна</strong>
+    <small id="home-caption">Личное пространство этого окна</small>
+    <button id="ws-home" class="secondary wide" disabled>Вернуться к домашним вкладкам</button></section>
+    <section class="live-mode">
+      <label class="mode-check"><input id="live-enable" type="checkbox"> Включить экспериментальное переключение</label>
+      <p>Обычные вкладки переносятся в отдельное минимизированное окно без закрытия. Пока это тестовый режим: не закрывай служебное окно и проверь работу на небольшом наборе вкладок.</p>
+      <div id="live-status" class="mode-status">Режим выключен</div>
+    </section>
     <section class="list-head"><strong>Закреплённые группы</strong><button id="new-group" class="icon-button" title="Новая группа" aria-label="Новая группа"><span data-icon="plus"></span></button></section>
     <div id="groups" class="pinned-groups" aria-label="Закреплённые группы"></div>
     <div id="active-unpinned" hidden></div>
@@ -31,6 +38,7 @@
     </section>
     <section id="contents" hidden>
       <div class="list-head"><strong id="group-name"></strong><span id="group-count"></span></div>
+      <button id="ws-open" class="secondary wide" disabled>Переключиться в эту группу</button>
       <div id="items"></div>
       <div class="add-links">
         <strong>Добавить вкладку в группу</strong>

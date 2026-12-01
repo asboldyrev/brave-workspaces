@@ -1,3 +1,4 @@
+importScripts("workspace-engine.js");
 const SETTINGS_KEY = "bw.rootFolderId";
 const MANAGED_KEY = "bw.managedTabs";
 

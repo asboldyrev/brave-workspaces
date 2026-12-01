@@ -5,6 +5,9 @@ const pinKey = () => `bw.pins.${rootId}`;
 let pinnedIds = [];
 let allGroupsExpanded = false;
 let lastGroupData = [];
+let windowId = null;
+let liveMode = false;
+let liveWorkspace = "home";
 
 let rootId = null;
 let selectedGroupId = null;
@@ -195,6 +198,8 @@ async function render() {
   $("root-name").textContent = root?.title || "Выбранная папка";
   $("items").replaceChildren(itemFragment);
   $("contents").hidden = !activeId;
+  $("ws-open").disabled = !liveMode || !activeId || activeId === liveWorkspace;
+  await refreshLiveStatus();
   if (activeId) {
     $("group-name").textContent = groups.find(g => g.id === activeId).title;
     $("group-count").textContent = activeNodes.length + " вкладок";
@@ -204,6 +209,35 @@ async function render() {
   $("workspace").hidden = false;
 }
 
+async function refreshLiveStatus() {
+  if (!liveMode || !windowId) {
+    $("live-status").textContent = "Режим выключен";
+    $("ws-home").disabled = true;
+    return;
+  }
+  try {
+    const response = await chrome.runtime.sendMessage({type:"WS_STATUS",windowId});
+    if(response?.error) throw Error(response.error);
+    liveWorkspace = response.active || "home";
+    $("ws-home").disabled = liveWorkspace === "home";
+    $("ws-open").disabled = !selectedGroupId || selectedGroupId === liveWorkspace;
+    const label = liveWorkspace === "home" ? "Домашние вкладки" :
+      lastGroupData.find(item=>item.group.id===liveWorkspace)?.group.title || "Группа";
+    $("live-status").textContent = "Активно: " + label;
+  } catch(e) { $("live-status").textContent = "Ошибка: " + e.message; }
+}
+async function requestWorkspace(groupId) {
+  if (!liveMode || !windowId) throw Error("Сначала включи экспериментальный режим");
+  $("ws-home").disabled = true;
+  $("ws-open").disabled = true;
+  status("Переключение рабочих пространств…");
+  try {
+    const response = await chrome.runtime.sendMessage({type:"WS_SWITCH",windowId,groupId});
+    if(response?.error) throw Error(response.error);
+    liveWorkspace = response.active;
+    status("Переключение выполнено. Вкладки сохраняются в памяти браузера, но могут быть выгружены им.");
+  } finally { await render(); }
+}
 function isYandexShareLink(value) {
   try {
     const url = new URL(value);
@@ -294,6 +328,15 @@ $("refresh").addEventListener("click",()=>render().catch(e=>status(e.message,tru
 $("choose-root").addEventListener("click",()=>showSetup().catch(e=>status(e.message,true)));
 $("save-root").addEventListener("click",async()=>{rootId=$("root").value;await chrome.storage.local.set({[ROOT_KEY]:rootId});selectedGroupId=null;await chrome.storage.local.remove(SELECTED_KEY);await render();});
 $("new-group").addEventListener("click",showCreate);
+$("live-enable").addEventListener("change", async () => {
+  liveMode = $("live-enable").checked;
+  await chrome.storage.local.set({"bw.liveModeEnabled":liveMode});
+  await refreshLiveStatus();
+  await render();
+});
+$("ws-home").addEventListener("click",()=>requestWorkspace("home").catch(e=>status(e.message,true)));
+$("ws-open").addEventListener("click",()=>requestWorkspace(selectedGroupId).catch(e=>status(e.message,true)));
+
 $("all-groups-toggle").addEventListener("click", () => {
   allGroupsExpanded = !allGroupsExpanded;
   $("all-groups-panel").hidden = !allGroupsExpanded;
@@ -382,4 +425,13 @@ chrome.bookmarks.onCreated.addListener(onBookmarksChanged);
 chrome.bookmarks.onRemoved.addListener(onBookmarksChanged);
 chrome.bookmarks.onChanged.addListener(onBookmarksChanged);
 chrome.bookmarks.onMoved.addListener(onBookmarksChanged);
-(async()=>{const saved=await chrome.storage.local.get(ROOT_KEY);rootId=saved[ROOT_KEY]||null;const other=await chrome.storage.local.get(SELECTED_KEY);selectedGroupId=other[SELECTED_KEY]||null;await render();})().catch(e=>status(e.message,true));
+(async()=>{
+  const saved=await chrome.storage.local.get([ROOT_KEY,SELECTED_KEY,"bw.liveModeEnabled"]);
+  rootId=saved[ROOT_KEY]||null;
+  selectedGroupId=saved[SELECTED_KEY]||null;
+  liveMode=!!saved["bw.liveModeEnabled"];
+  $("live-enable").checked=liveMode;
+  const w=await chrome.windows.getCurrent();
+  windowId=w?.id;
+  await render();
+})().catch(e=>status(e.message,true));
