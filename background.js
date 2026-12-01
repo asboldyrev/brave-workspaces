@@ -1,4 +1,4 @@
-importScripts("workspace-engine.js", "workspace-sync.js");
+importScripts("workspace-engine.js", "workspace-sync.js", "bookmark-reconcile.js");
 const SETTINGS_KEY = "bw.rootFolderId";
 const MANAGED_KEY = "bw.managedTabs";
 

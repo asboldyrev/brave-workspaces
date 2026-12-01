@@ -59,7 +59,10 @@ async function leaveActive(state, windowId) {
   const from=w.active;
   const live=await visibleTabs(windowId);
   // A blank keeper stays behind; do not adopt internal pages into a workspace.
-  const ids=live.filter(t=>t.url && /^(https?:|file:)/.test(t.url)).map(t=>t.id);
+  // A tab detached by an external bookmark deletion must not be re-adopted
+  // as a group member during the next workspace switch.
+  const ids=live.filter(t=>t.url && /^(https?:|file:)/.test(t.url)
+    && !state.detached?.[t.id]).map(t=>t.id);
   if (from==="home") w.home=ids;
   else state.groups[from]=ids;
   if (ids.length) {
@@ -93,7 +96,29 @@ async function restoreGroup(state, groupId, windowId) {
     }
   }
   state.groups[groupId]=ids;
+  // A browser window may have been closed while its group was parked;
+  // stale tab IDs must not block recreating bookmark-backed tabs.
+  state.links ||= {};
+  for(const [tabId,ref] of Object.entries(state.links)){
+    if(ref.groupId===groupId && !await safeTab(Number(tabId)))delete state.links[tabId];
+  }
+  // Link existing physical tabs to their exact bookmarks first. New bookmarks
+  // created while the group was parked then become tabs without reloading any
+  // already-open pages or duplicating equal URLs.
   await syncGroupOpened(state,groupId,ids);
+  if(await syncOn()) {
+    const bookmarks=(await chrome.bookmarks.getChildren(groupId)).filter(n=>isWebUrl(n.url));
+    state.links ||= {};
+    const represented=new Set(Object.values(state.links)
+      .filter(ref=>ref.groupId===groupId).map(ref=>ref.bookmarkId));
+    for(const bookmark of bookmarks){
+      if(represented.has(bookmark.id))continue;
+      const t=await chrome.tabs.create({windowId,url:bookmark.url,active:false});
+      ids.push(t.id);
+      state.links[t.id]={groupId,bookmarkId:bookmark.id};
+    }
+    state.groups[groupId]=ids;
+  }
   state.windows[windowId].active=groupId;
   if(ids.length) await chrome.tabs.update(ids[0],{active:true});
 }

@@ -85,6 +85,7 @@ async function syncTabUpdated(tabId) {
   const tab=await safeTab(tabId);
   if(!tab || tab.incognito || tab.pinned)return;
   const s=await readEngine();
+  if(s.detached?.[tabId])return;
   const ref=s.links?.[tabId];
   if(ref) {
     if(!isWebUrl(tab.url))return;
@@ -114,6 +115,11 @@ async function syncTabUpdated(tabId) {
 }
 async function syncTabClosed(tabId,info) {
   const s=await readEngine();
+  if(s.detached?.[tabId]){
+    delete s.detached[tabId];
+    await saveEngine(s);
+    return;
+  }
   const link=s.links?.[tabId];
   if(!link)return;
   delete s.links[tabId];
@@ -143,11 +149,20 @@ async function syncReorder(windowId) {
   if(children.some(node=>!node.url))return;
   const bookmarks=children;
   // Preserve bookmarks not represented by open tabs; do not delete them.
+  // Do not generate spurious onMoved events when order is already correct.
   let index=0;
   for(const tab of tabs) {
     const id=s.links[tab.id].bookmarkId;
     if(bookmarks.some(n=>n.id===id)) {
-      await chrome.bookmarks.move(id,{parentId:groupId,index});
+      const current=(await chrome.bookmarks.get(id))[0];
+      if(current.index===index) { index++; continue; }
+      bookmarkReconcileIgnoreMove(id);
+      try {
+        await chrome.bookmarks.move(id,{parentId:groupId,index});
+      } catch(error) {
+        ignoredBookmarkMoves.delete(id);
+        throw error;
+      }
       index++;
     }
   }

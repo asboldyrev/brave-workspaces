@@ -1,6 +1,6 @@
 # Brave Workspaces
 
-A Manifest V3 side-panel extension. **Version 0.5.1 is a technical preview.**
+A Manifest V3 side-panel extension. **Version 0.6.0 is a technical preview.**
 
 ## Install
 
@@ -16,7 +16,7 @@ A Manifest V3 side-panel extension. **Version 0.5.1 is a technical preview.**
 - **New, experimental live switching**: each normal Brave window keeps its own home tabs. Click a group, enable the experimental switch, then click **Switch to this group**. The first activation opens bookmarks; subsequent switches transfer existing tab objects to a minimized holding window and back. Click **Return to home tabs** for the window's original tab set. An active shared group is transferred from a previous window rather than duplicated.
 - Runtime switching state is in `chrome.storage.session`, so tab IDs are not reused across browser restarts.
 
-## New in 0.5.1: optional live bookmark synchronization
+## New in 0.6.0: optional live bookmark synchronization
 
 **Off by default.** Enable **Synchronization of tabs and bookmarks (experimental)** in the panel only after testing on a disposable group.
 
@@ -45,3 +45,33 @@ This initial engine does not yet reconcile *external bookmark edits* with live t
 ## Third party
 
 Lucide SVGs under ISC license; see `LUCIDE-LICENSE.txt`.
+
+## New in 0.6.0: bookmark-to-tab reconciliation (synchronization opt-in)
+
+When experimental sync is enabled, changes made in Brave's bookmark manager
+or received via Brave Sync can now influence the corresponding live workspaces.
+
+- New bookmark under an **active** shared group → new background tab in its owner window.
+- New bookmark under a parked/inactive group → **no immediate load**;
+  it opens on the next visit to that group, alongside retained live tabs.
+- URL edited on a linked bookmark → its corresponding physical tab navigates to
+  the new URL (the user-requested change may reload that one page).
+- Bookmark reordered within a shared group → linked live tabs are reordered
+  without closing them.
+- Bookmark moved to a different shared group → corresponding live tab moves to
+  the destination owner or parked window, keeping the tab instance alive.
+- Bookmark deleted (including deletion of its group) → link is **detached**,
+  but the live tab is deliberately **not closed**. It is not automatically
+  re-bookmarked on the next title/navigation event.
+
+**Conservative safeguards:** no tab closures are initiated in response to a
+bookmark deletion; incoming changes outside the selected root folder are ignored.
+Tab-to-bookmark changes made by the extension are guarded against reordering
+echo loops. Home workspaces remain bookmark-free.
+
+**Known limitations:** external bookmark edits during a session restore or while
+moving tabs may still need manual review. A detached tab stays open in its
+current browser window; it is no longer part of the shared workspace. Nested
+subfolders are not treated as tabs. Full restart reconciliation, errors caused
+by users closing the holding window, and multi-device conflict resolution
+remain for version 0.7. Test on a disposable group.
