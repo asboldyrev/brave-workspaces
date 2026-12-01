@@ -1,0 +1,64 @@
+:root{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:light dark;font-size:16px;line-height:1.45}
+*{box-sizing:border-box}body{margin:0;min-width:265px;color:CanvasText;background:Canvas}
+button,input,textarea,select{font:inherit}button{cursor:pointer;border:1px solid color-mix(in srgb,CanvasText 22%,transparent);border-radius:8px;background:ButtonFace;color:ButtonText;padding:9px 12px;min-height:38px}
+button:hover{filter:brightness(.94)}button.primary{background:#fb542b;color:white;border-color:transparent;font-weight:600;width:100%;margin-top:12px;padding:11px}
+button.secondary.wide{width:100%;margin-top:10px;text-align:center} .top{display:flex;align-items:center;justify-content:space-between;padding:16px 14px;border-bottom:1px solid color-mix(in srgb,CanvasText 15%,transparent)}
+.top small{display:block;color:GrayText;margin-top:4px;font-size:13px}.toolbar,.list-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 14px}
+.toolbar{color:GrayText}.list-head{border-bottom:1px solid color-mix(in srgb,CanvasText 11%,transparent)}
+.home{margin:10px 12px 18px;padding:14px;border-radius:9px;background:color-mix(in srgb,CanvasText 7%,Canvas)}
+.home small{display:block;color:GrayText;margin-top:5px;font-size:13px}
+section#setup,section#create{padding:14px}#create .toolbar{padding:0 0 12px}
+h2{font-size:19px;margin:8px 0 14px}p{line-height:1.55;color:GrayText;font-size:14px}
+label{display:block;margin:14px 0 6px;font-weight:600;font-size:14px}
+input,textarea,select{display:block;width:100%;border:1px solid color-mix(in srgb,CanvasText 25%,transparent);border-radius:8px;background:Canvas;color:CanvasText;padding:11px;min-height:42px}
+#groups,#items{padding:7px 12px}.entry{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;text-align:left;padding:12px;border-radius:8px;overflow:hidden;min-height:45px}
+.entry:hover,.entry.active{background:color-mix(in srgb,CanvasText 9%,Canvas)}
+.entry .label{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.entry .count{font-size:13px;color:GrayText}
+.entry .favicon{width:18px;height:18px;object-fit:contain}.empty{padding:18px;color:GrayText;text-align:center}
+nav{display:flex;gap:6px;margin-bottom:20px}nav button{flex:1}nav button.selected{outline:2px solid #fb542b}
+#status{padding:0 14px;color:GrayText;min-height:20px;font-size:14px}#status.error{color:#d34736}
+#contents{margin-top:14px}.add-links{margin:12px;padding:14px;border:1px solid color-mix(in srgb,CanvasText 15%,transparent);border-radius:10px}
+.add-links strong{display:block;margin-bottom:4px}
+#import-preview{padding:12px;margin-top:12px;border-radius:9px;background:color-mix(in srgb,CanvasText 6%,Canvas)}
+.preview-row{font-size:14px;overflow-wrap:anywhere;margin-top:8px;padding-top:8px;border-top:1px solid color-mix(in srgb,CanvasText 10%,transparent)}
+.preview-row small{display:block;color:GrayText} 
+[hidden]{display:none!important}
+.lucide-icon{display:inline-flex;align-items:center;justify-content:center;flex:none;width:20px;height:20px;vertical-align:middle}
+.lucide-icon svg{display:block;width:100%;height:100%}
+button .lucide-icon{margin-right:5px}.icon-button{display:inline-flex;align-items:center;justify-content:center;padding:8px;min-width:38px}
+.icon-button .lucide-icon{margin:0}.home strong{display:flex;align-items:center;gap:7px}
+.pinned-groups{max-height:392px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.all-groups-toggle{width:calc(100% - 24px);margin:7px 12px;display:flex;align-items:center;gap:8px;text-align:left;background:transparent}
+.all-groups-toggle #all-group-count{color:GrayText;margin-left:auto}
+.all-groups-toggle #all-chevron{margin-left:5px}
+#all-groups-panel{padding:8px 12px;border-bottom:1px solid color-mix(in srgb,CanvasText 15%,transparent)}
+#group-search{font-size:15px;margin-bottom:8px}
+.all-groups-list{max-height:320px;overflow-y:auto;scrollbar-width:thin}
+.group-row{display:flex;align-items:center;gap:3px;margin:2px 0}
+.group-row .entry{min-width:0;flex:1}
+.group-row .pin-button{padding:7px;min-width:35px;min-height:35px;flex:none;display:inline-flex;align-items:center;justify-content:center;color:GrayText}
+.group-row .pin-button .lucide-icon{margin:0;width:17px;height:17px}
+.group-row .pin-button.pinned{color:#fb542b}
+#active-unpinned{padding:0 12px}
+#active-unpinned::before{content:"Текущая группа";display:block;color:GrayText;font-size:13px;margin:8px 0 2px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+#manual-import{margin-top:14px;border:1px solid color-mix(in srgb,CanvasText 20%,transparent);padding:10px;border-radius:8px}
+#manual-import summary{cursor:pointer;font-size:14px;color:GrayText}
+
+.live-mode{margin:8px 12px 12px;padding:13px;border:1px solid color-mix(in srgb,CanvasText 18%,transparent);border-radius:9px}
+.live-mode .mode-check{display:flex;align-items:flex-start;gap:8px;margin:0;font-size:14px;cursor:pointer}
+.live-mode input[type=checkbox]{width:19px;height:19px;min-height:0;margin:1px 0;flex:none;accent-color:#fb542b}
+.live-mode p{font-size:13px;margin:7px 0 0}
+.mode-status{font-size:13px;color:GrayText;margin-top:8px}
+#ws-open{display:block;width:calc(100% - 24px);margin:10px 12px}
+#ws-home{width:100%;margin-top:10px;font-size:13px}
+
+.sync-mode{margin:8px 12px 12px;padding:13px;border:1px solid color-mix(in srgb,CanvasText 18%,transparent);border-radius:9px}
+.sync-mode .mode-check{display:flex;align-items:flex-start;gap:8px;margin:0;font-size:14px;cursor:pointer}
+.sync-mode input[type=checkbox]{width:19px;height:19px;min-height:0;margin:1px 0;flex:none;accent-color:#fb542b}
+.sync-mode p{font-size:13px;margin:7px 0 0}
+#sync-info{font-size:13px;color:GrayText;margin-top:8px}
+
+.restore-tools{margin:18px 12px 20px;padding:12px;border:1px solid color-mix(in srgb,CanvasText 18%,transparent);border-radius:9px}
+.restore-tools summary{cursor:pointer;font-size:14px;color:GrayText}
+.restore-tools p{font-size:13px;color:GrayText;margin:10px 0}
