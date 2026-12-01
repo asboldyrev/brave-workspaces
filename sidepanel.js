@@ -241,9 +241,23 @@ function showImportPreview(group) {
   $("import-preview").hidden = false;
   status("Найдено вкладок: "+group.tabs.length+". Проверь список и нажми «Создать группу из списка».");
 }
+function resetGroupForm() {
+  importedPreview = null;
+  for (const id of ["new-name", "yandex-link", "import-html", "import-name", "import-urls"]) {
+    $(id).value = "";
+  }
+  $("import-preview").hidden = true;
+  $("preview-items").replaceChildren();
+  $("manual-import").open = false;
+  $("blank-form").hidden = false;
+  $("import-form").hidden = true;
+  document.querySelectorAll("[data-mode]").forEach(button => {
+    button.classList.toggle("selected", button.dataset.mode === "blank");
+  });
+}
 function showCreate() {
   ++renderVersion;
-  importedPreview = null;
+  resetGroupForm();
   $("workspace").hidden=true; $("setup").hidden=true; $("create").hidden=false; status("");
 }
 async function createGroup(name, urls=[]) {
@@ -350,7 +364,8 @@ $("import-group").addEventListener("click",async()=>{
     const tabs = importedPreview && importedPreview.tabs.length === urls.length &&
       importedPreview.tabs.every((item,i)=>item.url === urls[i]) ? importedPreview.tabs : urls;
     await createGroup($("import-name").value,tabs);
-    status("Импортировано вкладок: "+urls.length); $("import-preview").hidden=true;
+    resetGroupForm();
+    status("Импортировано вкладок: " + urls.length);
   }catch(e){status(e.message,true);}
 });
 document.querySelectorAll("[data-mode]").forEach(button=>{
